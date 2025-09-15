@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Python JF</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.15/lib/codemirror.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.15/theme/monokai.css">
+  <style>
+    body { margin:0; background:#0b0b0f; color:#e5e7eb; font-family: monospace; }
+    header { background:#111827; padding:12px; text-align:center; }
+    header h1 { margin:0; font-size:20px; color:#22c55e; }
+    .container { padding:12px; display:flex; flex-direction:column; gap:12px; }
+    .buttons { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+    button {
+      background:#22c55e; color:black; border:none; padding:10px 14px;
+      border-radius:6px; font-weight:bold; cursor:pointer;
+    }
+    .output {
+      background:#0f172a; padding:12px; white-space:pre-wrap;
+      border:1px solid #333; min-height:150px; font-size:13px;
+    }
+    .CodeMirror {
+      height: 300px;
+      font-family: monospace;
+      font-size: 14px;
+      border: 1px solid #333;
+    }
+    .filename-input {
+      padding:6px; border:1px solid #333; border-radius:4px;
+      background:#1f2937; color:#e5e7eb; font-size:14px;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.28.2/full/pyodide.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.15/lib/codemirror.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.15/mode/python/python.js"></script>
+</head>
+<body>
+  <header><h1>Python JF</h1></header>
+  <div class="container">
+    <textarea id="code"># Digite seu código Python aqui
+print("No Python JF você faz seus primeiros códigos em Python! 😀")</textarea>
+    <div class="buttons">
+      <input id="filename" class="filename-input" type="text" value="meu_codigo.py" />
+      <button onclick="run()">Executar</button>
+      <button onclick="downloadCode()">Baixar código .py</button>
+      <button onclick="clearOutput()">Limpar saída</button>
+    </div>
+    <div id="output" class="output"></div>
+  </div>
+
+  <script>
+    let pyodide = null;
+    let editor = null;
+    const STORAGE_KEY = "python_jf_codigo";
+
+    async function initPyodide() {
+      pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.28.2/full/" });
+      pyodide.setStdout({ batched: s => document.getElementById("output").textContent += s });
+      pyodide.setStderr({ batched: s => document.getElementById("output").textContent += s });
+    }
+
+    function getCode() {
+      return editor.getValue();
+    }
+
+    async function run() {
+      const code = getCode();
+      const out = document.getElementById("output");
+      out.textContent = "";
+      try {
+        await pyodide.runPythonAsync(code);
+      } catch (e) {
+        out.textContent = "⚠️ Erro ao executar o código.\n" + (e.message || e);
+      }
+    }
+
+    function downloadCode() {
+      const code = getCode();
+      let filename = document.getElementById("filename").value.trim();
+      if (!filename.endsWith(".py")) filename += ".py";
+      const blob = new Blob([code], { type: 'text/x-python' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearOutput() {
+      document.getElementById("output").textContent = "";
+    }
+
+    function salvarAutomaticamente() {
+      localStorage.setItem(STORAGE_KEY, getCode());
+    }
+
+    window.onload = () => {
+      editor = CodeMirror.fromTextArea(document.getElementById("code"), {
+        mode: "python",
+        theme: "monokai",
+        lineNumbers: true,
+        indentUnit: 4,
+        tabSize: 4,
+        indentWithTabs: false
+      });
+
+      // Restaurar código salvo
+      const salvo = localStorage.getItem(STORAGE_KEY);
+      if (salvo) editor.setValue(salvo);
+
+      // Salvar a cada alteração
+      editor.on("change", salvarAutomaticamente);
+
+      initPyodide();
+    };
+  </script>
+</body>
+</html>
